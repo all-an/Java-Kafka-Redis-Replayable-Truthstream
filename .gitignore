@@ -22,3 +22,28 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Node / Angular
+node_modules/
+angular-dashboard/dist/
+.angular/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env overrides
+*.env
+.env.local

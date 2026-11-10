@@ -1,0 +1,1345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Replayable Truthstream — Interactive Architecture Flow Animation</title>
+  <style>
+    :root {
+      --bg-canvas: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #131c31;
+      --bg-code: #090d16;
+      --border-subtle: #1e293b;
+      --border-bright: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --blue: #3b82f6;
+      --cyan: #06b6d4;
+      --purple: #a855f7;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #111c38 0%, var(--bg-canvas) 70%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header & Controls */
+    .topbar {
+      padding: 0.9rem 1.5rem;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .brand-eyebrow {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-bright);
+      padding: 0.48rem 0.9rem;
+      border-radius: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--blue);
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-play {
+      background: linear-gradient(135deg, #2563eb, #0891b2);
+      border-color: #38bdf8;
+      color: #fff;
+      min-width: 112px;
+      justify-content: center;
+    }
+
+    .btn-replay {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: var(--rose);
+      color: #fda4af;
+    }
+
+    .btn-replay:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.28);
+      border-color: #fb7185;
+    }
+
+    .speed-select {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-bright);
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* Step Progress Track */
+    .step-track {
+      display: flex;
+      gap: 0.4rem;
+      padding: 0.65rem 1.5rem;
+      background: rgba(9, 13, 22, 0.75);
+      border-bottom: 1px solid var(--border-subtle);
+      overflow-x: auto;
+    }
+
+    .step-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 0.32rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .step-pill:hover {
+      border-color: var(--border-bright);
+      color: var(--text-main);
+    }
+
+    .step-pill.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--blue);
+      color: #93c5fd;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
+    }
+
+    .step-pill.completed {
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .step-pill.resilience-pill.active {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: var(--rose);
+      color: #fda4af;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.35);
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      gap: 1.25rem;
+      padding: 1.25rem 1.5rem;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Diagram Stage */
+    .stage-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.85rem;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.75rem;
+      overflow: hidden;
+      min-height: 760px;
+    }
+
+    .diagram-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 780px;
+      user-select: none;
+    }
+
+    /* SVG Node & Connector Styling */
+    .connector-path {
+      fill: none;
+      stroke: #334155;
+      stroke-width: 2.5;
+      stroke-dasharray: 6 6;
+      transition: stroke 0.3s ease, stroke-width 0.3s ease;
+    }
+
+    .connector-path.active {
+      stroke: #38bdf8;
+      stroke-width: 3.5;
+      stroke-dasharray: none;
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
+    }
+
+    .connector-path.completed {
+      stroke: #10b981;
+      stroke-dasharray: none;
+      opacity: 0.75;
+    }
+
+    .connector-path.replay-active {
+      stroke: #f43f5e;
+      stroke-width: 3.5;
+      stroke-dasharray: none;
+      filter: drop-shadow(0 0 8px rgba(244, 63, 94, 0.8));
+    }
+
+    .connector-label {
+      fill: #94a3b8;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .arch-node rect.node-box {
+      fill: #131c31;
+      stroke: #334155;
+      stroke-width: 2;
+      rx: 10;
+      transition: all 0.25s ease;
+    }
+
+    .arch-node.kafka-node rect.node-box {
+      fill: #1c1433;
+      stroke: #6b21a8;
+    }
+
+    .arch-node.redis-node rect.node-box {
+      fill: #231419;
+      stroke: #9f1239;
+    }
+
+    .arch-node.angular-node rect.node-box {
+      fill: #14222e;
+      stroke: #0369a1;
+    }
+
+    .arch-node.active rect.node-box {
+      stroke: #38bdf8;
+      stroke-width: 3;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.55));
+    }
+
+    .arch-node.completed rect.node-box {
+      stroke: #10b981;
+    }
+
+    .arch-node.flushed rect.node-box {
+      stroke: #f43f5e;
+      stroke-width: 3.5;
+      fill: #3b0a18;
+      filter: drop-shadow(0 0 18px rgba(244, 63, 94, 0.85));
+    }
+
+    .node-title {
+      fill: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .node-subtitle {
+      fill: #38bdf8;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .node-detail {
+      fill: #cbd5e1;
+      font-size: 11.5px;
+    }
+
+    .node-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      fill: #fbbf24;
+    }
+
+    /* Inspector Sidebar */
+    .inspector {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.85rem;
+      padding: 1.1rem 1.2rem;
+    }
+
+    .step-badge-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.45rem;
+    }
+
+    .step-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+    }
+
+    .guarantee-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 0.35rem;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+
+    .card h2 {
+      margin: 0 0 0.45rem;
+      font-size: 1.1rem;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .card-section-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin: 0 0 0.55rem;
+    }
+
+    .payload-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.55rem;
+      padding: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #a5f3fc;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 0;
+      min-height: 132px;
+      line-height: 1.45;
+    }
+
+    .state-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .state-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.55rem;
+      padding: 0.65rem 0.8rem;
+    }
+
+    .state-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .state-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      color: #cbd5e1;
+    }
+
+    .state-pill[data-tone='CREATED'] {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+    }
+
+    .state-pill[data-tone='PAYMENT_PENDING'] {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+
+    .state-pill[data-tone='PAID'] {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+    }
+
+    .state-pill[data-tone='FLUSHED'] {
+      background: rgba(244, 63, 94, 0.25);
+      color: #fda4af;
+    }
+
+    .state-item-body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .kbd-hint {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 1150px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-eyebrow">Interactive Architecture Visualizer &bull; Kafka + Outbox + Redis</span>
+      <h1>Replayable Truthstream — Payload Flow Animation</h1>
+    </div>
+
+    <div class="controls">
+      <button type="button" id="btnPlayPause" class="btn btn-play">
+        ▶ Play Flow
+      </button>
+      <button type="button" id="btnPrev" class="btn" title="Previous Step (Left Arrow)">
+        ⏮ Prev
+      </button>
+      <button type="button" id="btnNext" class="btn" title="Next Step (Right Arrow)">
+        ⏭ Next
+      </button>
+      <button type="button" id="btnReset" class="btn" title="Reset Animation">
+        🔄 Reset
+      </button>
+      <button type="button" id="btnReplayDemo" class="btn btn-replay" title="Simulate wiping Redis and replaying Kafka from offset 0">
+        💥 Wipe Redis &amp; Replay Kafka
+      </button>
+      <label for="speedSelect" style="font-size:0.78rem;color:var(--text-muted);margin-left:0.25rem;">Speed</label>
+      <select id="speedSelect" class="speed-select">
+        <option value="0.6">0.6x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.6">1.6x</option>
+        <option value="2.2">2.2x</option>
+      </select>
+    </div>
+  </header>
+
+  <nav class="step-track" id="stepTrack" aria-label="Animation steps"></nav>
+
+  <main class="workspace">
+    <!-- Left/Center Visual Architecture Stage -->
+    <section class="stage-panel">
+      <svg
+        class="diagram-svg"
+        viewBox="0 0 920 790"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-label="Replayable Truthstream Architecture Diagram"
+      >
+        <defs>
+          <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+          </marker>
+          <filter id="packetGlow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- CONNECTOR PATHS matching the exact ASCII Architecture Overview -->
+        <!-- Path 1: HTTP POST -> order-service -->
+        <path id="path-http-post" class="connector-path" d="M 120 68 L 325 68" marker-end="url(#arrow-muted)" />
+        <text x="155" y="56" class="connector-label">HTTP POST /orders</text>
+
+        <!-- Path 2: order-service -> outbox-poller (1. Save order + 2. Outbox row in same TX) -->
+        <path id="path-tx-outbox" class="connector-path" d="M 460 112 L 460 176" marker-end="url(#arrow-muted)" />
+        <text x="474" y="138" class="connector-label">1. Save order (DB, transactional)</text>
+        <text x="474" y="156" class="connector-label">2. Outbox row written in same TX</text>
+
+        <!-- Path 3: outbox-poller -> Kafka topic: orders.created -->
+        <path id="path-publish-created" class="connector-path" d="M 460 242 L 460 302" marker-end="url(#arrow-muted)" />
+        <text x="474" y="276" class="connector-label">3. Publish OrderCreated event (acks=all)</text>
+
+        <!-- Path 4L: Kafka orders.created -> payment-service (Left fork) -->
+        <path id="path-fork-payment" class="connector-path" d="M 410 374 L 410 398 L 220 398 L 220 430" marker-end="url(#arrow-muted)" />
+
+        <!-- Path 4R: Kafka orders.created -> order-view-service top-right (Right fork) -->
+        <path id="path-fork-view-pending" class="connector-path" d="M 510 374 L 510 398 L 700 398 L 700 430" marker-end="url(#arrow-muted)" />
+
+        <!-- Path 5: payment-service -> payments.processed -> order-view-service bottom-left -->
+        <path id="path-payment-to-view" class="connector-path" d="M 220 554 L 220 618" marker-end="url(#arrow-muted)" />
+        <text x="234" y="590" class="connector-label">Kafka topic: payments.processed</text>
+
+        <!-- Path 6: right branch order-view-service -> merges into order-view-service Redis update -->
+        <path id="path-view-merge" class="connector-path" d="M 700 542 L 700 656 L 365 656" marker-end="url(#arrow-muted)" />
+        <text x="530" y="644" class="connector-label">Redis: order:{id} (PAYMENT_PENDING &rarr; PAID)</text>
+
+        <!-- Path 7: order-view-service -> Angular dashboard -->
+        <path id="path-view-to-angular" class="connector-path" d="M 220 694 L 220 726" marker-end="url(#arrow-muted)" />
+        <text x="234" y="715" class="connector-label">REST GET /orders (read from Redis)</text>
+
+        <!-- Reverse Replay Paths (used during Resilience Replay Demo) -->
+        <path id="path-replay-left" class="connector-path" d="M 380 374 L 220 618" style="opacity:0;" />
+        <path id="path-replay-right" class="connector-path" d="M 530 374 L 700 430" style="opacity:0;" />
+
+        <!-- NODE 1: order-service -->
+        <g id="node-order-service" class="arch-node" transform="translate(330, 26)">
+          <rect class="node-box" width="260" height="86" />
+          <text x="18" y="28" class="node-title">order-service</text>
+          <text x="165" y="28" class="node-subtitle">(:8081 Spring Boot)</text>
+          <text x="18" y="50" class="node-detail">POST /orders &bull; Flyway + PostgreSQL</text>
+          <text x="18" y="70" class="node-badge" id="badge-order-service">TX: IDLE</text>
+        </g>
+
+        <!-- NODE 2: outbox-poller -->
+        <g id="node-outbox-poller" class="arch-node" transform="translate(330, 178)">
+          <rect class="node-box" width="260" height="64" />
+          <text x="18" y="26" class="node-title">outbox-poller</text>
+          <text x="132" y="26" class="node-subtitle">(@Scheduled task)</text>
+          <text x="18" y="47" class="node-detail">Polls unpublished rows &bull; idempotent send</text>
+        </g>
+
+        <!-- NODE 3: Kafka topic: orders.created -->
+        <g id="node-kafka-orders" class="arch-node kafka-node" transform="translate(330, 304)">
+          <rect class="node-box" width="260" height="70" />
+          <text x="18" y="27" class="node-title">Kafka topic: orders.created</text>
+          <text x="18" y="47" class="node-detail">KRaft Broker (:9092) &bull; 7d retention</text>
+          <text x="18" y="63" class="node-badge" id="badge-kafka-orders">offset: 0</text>
+        </g>
+
+        <!-- NODE 4: payment-service (Left Branch) -->
+        <g id="node-payment-service" class="arch-node" transform="translate(80, 432)">
+          <rect class="node-box" width="280" height="122" />
+          <text x="18" y="26" class="node-title">payment-service</text>
+          <text x="155" y="26" class="node-subtitle">(:8082 Spring Boot)</text>
+          <text x="18" y="48" class="node-detail">&bull; Consumes orders.created</text>
+          <text x="18" y="66" class="node-detail">&bull; Processes payment (PAID)</text>
+          <text x="18" y="84" class="node-detail">&bull; Publishes PaymentProcessed</text>
+          <text x="18" y="106" class="node-badge" id="badge-payment-service">AckMode: MANUAL_IMMEDIATE</text>
+        </g>
+
+        <!-- NODE 5: order-view-service (Right Branch — orders.created consumer) -->
+        <g id="node-view-pending" class="arch-node redis-node" transform="translate(555, 432)">
+          <rect class="node-box" width="290" height="110" />
+          <text x="18" y="26" class="node-title">order-view-service</text>
+          <text x="172" y="26" class="node-subtitle">(:8083 Spring Boot)</text>
+          <text x="18" y="48" class="node-detail">&bull; Consumes orders.created</text>
+          <text x="18" y="66" class="node-detail">&bull; Writes materialized view into Redis</text>
+          <text x="18" y="92" class="node-badge" id="badge-redis-pending">Redis order:{id} = PAYMENT_PENDING</text>
+        </g>
+
+        <!-- NODE 6: order-view-service (Bottom Left — updates status in Redis to PAID) -->
+        <g id="node-view-paid" class="arch-node redis-node" transform="translate(80, 620)">
+          <rect class="node-box" width="285" height="74" />
+          <text x="18" y="25" class="node-title">order-view-service &bull; Redis View</text>
+          <text x="18" y="45" class="node-detail">Updates order status in Redis (:6379)</text>
+          <text x="18" y="63" class="node-badge" id="badge-redis-paid">Redis order:{id} = PAID</text>
+        </g>
+
+        <!-- NODE 7: Angular dashboard -->
+        <g id="node-angular" class="arch-node angular-node" transform="translate(80, 728)">
+          <rect class="node-box" width="285" height="54" />
+          <text x="18" y="23" class="node-title">Angular dashboard (:4200)</text>
+          <text x="18" y="42" class="node-detail" id="badge-angular">Polls /orders (1s) &bull; Shows live flow</text>
+        </g>
+
+        <!-- Animated Payload Packet A (Primary / Left Branch) -->
+        <g id="packet-a" style="display:none;" filter="url(#packetGlow)">
+          <circle r="9" fill="#38bdf8" stroke="#ffffff" stroke-width="2" />
+          <rect x="14" y="-12" width="136" height="24" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+          <text id="packet-a-label" x="82" y="4" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle">
+            Payload
+          </text>
+        </g>
+
+        <!-- Animated Payload Packet B (Concurrent Right Branch on Fan-Out) -->
+        <g id="packet-b" style="display:none;" filter="url(#packetGlow)">
+          <circle r="9" fill="#f59e0b" stroke="#ffffff" stroke-width="2" />
+          <rect x="14" y="-12" width="142" height="24" rx="12" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5" />
+          <text id="packet-b-label" x="85" y="4" fill="#fde68a" font-size="11" font-weight="700" text-anchor="middle">
+            OrderCreated (View)
+          </text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- Right Inspector Sidebar -->
+    <aside class="inspector">
+      <div class="card">
+        <div class="step-badge-row">
+          <span class="step-tag" id="stepCounterTag">Step 1 of 8</span>
+          <span class="guarantee-tag" id="stepGuaranteeTag">ACID Outbox</span>
+        </div>
+        <h2 id="stepTitle">1. HTTP POST /orders</h2>
+        <p id="stepDescription">
+          Client submits a new order to order-service (:8081).
+        </p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-section-title">Live Payload at Current Hop</h3>
+        <pre class="payload-box" id="payloadViewer"></pre>
+      </div>
+
+      <div class="card">
+        <h3 class="card-section-title">Infrastructure State Snapshot</h3>
+        <div class="state-grid">
+          <div class="state-item">
+            <div class="state-item-header">
+              <span>PostgreSQL (:5432)</span>
+              <span class="state-pill" id="pgStatusPill" data-tone="CREATED">IDLE</span>
+            </div>
+            <div class="state-item-body" id="pgStateText">orders: 0 rows | outbox: 0 rows</div>
+          </div>
+
+          <div class="state-item">
+            <div class="state-item-header">
+              <span>Kafka Topics (:9092)</span>
+              <span class="state-pill" id="kafkaStatusPill">7d Log Retention</span>
+            </div>
+            <div class="state-item-body" id="kafkaStateText">
+              orders.created: offset 0 | payments.processed: offset 0
+            </div>
+          </div>
+
+          <div class="state-item">
+            <div class="state-item-header">
+              <span>Redis Read Cache (:6379)</span>
+              <span class="state-pill" id="redisStatusPill">EMPTY</span>
+            </div>
+            <div class="state-item-body" id="redisStateText">order:7f9c... &rarr; (not materialized yet)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kbd-hint">
+        Shortcuts: <strong>Space</strong> Play/Pause &bull; <strong>&larr; / &rarr;</strong> Prev/Next Step &bull; Click any step pill above
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const ORDER_ID = '7f9c4b20-91e4-4c1a-8f0a-32d91e52a101';
+    const PAYMENT_ID = 'd41a88e2-3c90-4a77-9b12-8810c4a9e771';
+
+    const STEPS = [
+      {
+        id: 1,
+        shortLabel: '1. HTTP POST',
+        title: '1. HTTP POST /orders → order-service (:8081)',
+        guarantee: 'Input Validation (@Valid)',
+        description:
+          'The Angular dashboard (or curl client) sends an HTTP POST request to order-service. The request is validated before opening a database transaction.',
+        activeNodes: ['node-order-service'],
+        completedNodes: [],
+        activePaths: ['path-http-post'],
+        completedPaths: [],
+        packets: [
+          { pathId: 'path-http-post', label: 'POST /orders', color: '#38bdf8' }
+        ],
+        payload: JSON.stringify(
+          {
+            customerId: 'customer-42',
+            amount: 49.99
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'RECEIVING', tone: 'CREATED' },
+        pgText: 'Validating CreateOrderRequest...',
+        kafkaText: 'orders.created: offset 0 | payments.processed: offset 0',
+        redisPill: { text: 'EMPTY', tone: '' },
+        redisText: 'order:7f9c... -> (not in Redis yet)',
+        badges: {
+          orderService: 'TX: RECEIVING POST /orders',
+          kafkaOrders: 'offset: 0',
+          angular: 'Submitting order...'
+        }
+      },
+      {
+        id: 2,
+        shortLabel: '2. Outbox TX',
+        title: '2. Save Order + Outbox Entry in One ACID Transaction',
+        guarantee: 'Transactional Outbox Pattern',
+        description:
+          'OrderService writes both the orders row (status=CREATED) and the outbox row (published=false) in the exact same PostgreSQL transaction. No dual-write race condition is possible.',
+        activeNodes: ['node-order-service', 'node-outbox-poller'],
+        completedNodes: ['node-order-service'],
+        activePaths: ['path-tx-outbox'],
+        completedPaths: ['path-http-post'],
+        packets: [
+          { pathId: 'path-tx-outbox', label: 'TX: Order + Outbox', color: '#38bdf8' }
+        ],
+        payload:
+          'BEGIN;\n' +
+          `INSERT INTO orders (id, customer_id, amount, status)\n  VALUES ('${ORDER_ID}', 'customer-42', 49.99, 'CREATED');\n\n` +
+          `INSERT INTO outbox (aggregate_id, event_type, topic, published)\n  VALUES ('${ORDER_ID}', 'OrderCreated', 'orders.created', false);\n` +
+          'COMMIT;',
+        pgPill: { text: 'COMMITTED (published=false)', tone: 'PAYMENT_PENDING' },
+        pgText: `orders: CREATED | outbox: published=false`,
+        kafkaText: 'orders.created: offset 0 | payments.processed: offset 0',
+        redisPill: { text: 'EMPTY', tone: '' },
+        redisText: 'order:7f9c... -> (awaiting Kafka event)',
+        badges: {
+          orderService: 'TX: COMMITTED (orders + outbox)',
+          kafkaOrders: 'offset: 0',
+          angular: '201 Created received'
+        }
+      },
+      {
+        id: 3,
+        shortLabel: '3. Outbox Publish',
+        title: '3. OutboxPoller Publishes OrderCreated to Kafka',
+        guarantee: 'acks=all + Idempotent Producer',
+        description:
+          'OutboxPoller (@Scheduled) picks up unpublished outbox rows, publishes OrderCreatedPayload to Kafka topic orders.created with acks=all, and marks outbox.published=true only after broker acknowledgment.',
+        activeNodes: ['node-outbox-poller', 'node-kafka-orders'],
+        completedNodes: ['node-order-service', 'node-outbox-poller'],
+        activePaths: ['path-publish-created'],
+        completedPaths: ['path-http-post', 'path-tx-outbox'],
+        packets: [
+          { pathId: 'path-publish-created', label: 'OrderCreated', color: '#a855f7' }
+        ],
+        payload: JSON.stringify(
+          {
+            orderId: ORDER_ID,
+            customerId: 'customer-42',
+            amount: 49.99,
+            status: 'CREATED',
+            createdAt: '2026-11-10T07:40:00Z'
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'OUTBOX PUBLISHED', tone: 'PAID' },
+        pgText: 'orders: CREATED | outbox: published=true',
+        kafkaText: 'orders.created: offset 1 (ack) | payments.processed: offset 0',
+        redisPill: { text: 'EMPTY', tone: '' },
+        redisText: 'order:7f9c... -> (awaiting consumer fan-out)',
+        badges: {
+          orderService: 'TX: OUTBOX PUBLISHED=TRUE',
+          kafkaOrders: 'orders.created offset: 1 (durable)',
+          angular: 'Polling GET :8083/orders...'
+        }
+      },
+      {
+        id: 4,
+        shortLabel: '4. Kafka Fan-Out',
+        title: '4. Parallel Fan-Out from Kafka topic: orders.created',
+        guarantee: 'Independent Consumer Groups',
+        description:
+          'Both payment-service (group: payment-service) and order-view-service (group: order-view-service) independently consume the same OrderCreated event from Kafka in parallel.',
+        activeNodes: ['node-kafka-orders', 'node-payment-service', 'node-view-pending'],
+        completedNodes: ['node-order-service', 'node-outbox-poller', 'node-kafka-orders'],
+        activePaths: ['path-fork-payment', 'path-fork-view-pending'],
+        completedPaths: ['path-http-post', 'path-tx-outbox', 'path-publish-created'],
+        packets: [
+          { pathId: 'path-fork-payment', label: 'OrderCreated (Pay)', color: '#38bdf8' },
+          { pathId: 'path-fork-view-pending', label: 'OrderCreated (View)', color: '#f59e0b' }
+        ],
+        payload: JSON.stringify(
+          {
+            topic: 'orders.created',
+            key: ORDER_ID,
+            consumerGroups: ['payment-service', 'order-view-service'],
+            payload: {
+              orderId: ORDER_ID,
+              customerId: 'customer-42',
+              amount: 49.99,
+              status: 'CREATED'
+            }
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'OUTBOX PUBLISHED', tone: 'PAID' },
+        pgText: 'orders: CREATED | outbox: published=true',
+        kafkaText: 'orders.created: offset 1 -> fan-out to 2 consumer groups',
+        redisPill: { text: 'WRITING...', tone: 'PAYMENT_PENDING' },
+        redisText: 'Materializing initial OrderView in Redis...',
+        badges: {
+          orderService: 'TX: COMPLETE',
+          kafkaOrders: 'Fan-out -> 2 consumer groups',
+          angular: 'Polling GET :8083/orders...'
+        }
+      },
+      {
+        id: 5,
+        shortLabel: '5. Redis Pending',
+        title: '5. order-view-service Writes PAYMENT_PENDING to Redis',
+        guarantee: 'Manual Offset Commit After Write',
+        description:
+          'On the right branch, order-view-service writes order:{id} into Redis with status=PAYMENT_PENDING and adds the ID to orders:index, then manually acknowledges the Kafka offset.',
+        activeNodes: ['node-view-pending'],
+        completedNodes: ['node-order-service', 'node-outbox-poller', 'node-kafka-orders', 'node-view-pending'],
+        activePaths: ['path-fork-view-pending'],
+        completedPaths: ['path-http-post', 'path-tx-outbox', 'path-publish-created', 'path-fork-view-pending'],
+        packets: [],
+        payload: JSON.stringify(
+          {
+            redisKey: `order:${ORDER_ID}`,
+            value: {
+              id: ORDER_ID,
+              customerId: 'customer-42',
+              amount: 49.99,
+              status: 'PAYMENT_PENDING',
+              updatedAt: '2026-11-10T07:40:00Z'
+            }
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'OUTBOX PUBLISHED', tone: 'PAID' },
+        pgText: 'orders: CREATED | outbox: published=true',
+        kafkaText: 'orders.created: view offset acked | payment processing...',
+        redisPill: { text: 'PAYMENT_PENDING', tone: 'PAYMENT_PENDING' },
+        redisText: `order:${ORDER_ID.slice(0, 8)}... -> status: PAYMENT_PENDING`,
+        badges: {
+          orderService: 'TX: COMPLETE',
+          kafkaOrders: 'orders.created offset: 1',
+          angular: 'Dashboard sees PAYMENT_PENDING'
+        }
+      },
+      {
+        id: 6,
+        shortLabel: '6. PaymentProcessed',
+        title: '6. payment-service Publishes PaymentProcessed to Kafka',
+        guarantee: 'Commit Only After Downstream Ack',
+        description:
+          'On the left branch, payment-service processes the payment, publishes PaymentProcessedEvent (status=PAID) to Kafka topic payments.processed, and only then commits its orders.created consumer offset.',
+        activeNodes: ['node-payment-service', 'node-view-paid'],
+        completedNodes: [
+          'node-order-service',
+          'node-outbox-poller',
+          'node-kafka-orders',
+          'node-view-pending',
+          'node-payment-service'
+        ],
+        activePaths: ['path-payment-to-view'],
+        completedPaths: [
+          'path-http-post',
+          'path-tx-outbox',
+          'path-publish-created',
+          'path-fork-payment',
+          'path-fork-view-pending'
+        ],
+        packets: [
+          { pathId: 'path-payment-to-view', label: 'PaymentProcessed', color: '#10b981' }
+        ],
+        payload: JSON.stringify(
+          {
+            orderId: ORDER_ID,
+            paymentId: PAYMENT_ID,
+            customerId: 'customer-42',
+            amount: 49.99,
+            status: 'PAID',
+            processedAt: '2026-11-10T07:40:01Z'
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'OUTBOX PUBLISHED', tone: 'PAID' },
+        pgText: 'orders: CREATED | outbox: published=true',
+        kafkaText: 'orders.created: offset 1 | payments.processed: offset 1 (ack)',
+        redisPill: { text: 'PAYMENT_PENDING', tone: 'PAYMENT_PENDING' },
+        redisText: `order:${ORDER_ID.slice(0, 8)}... -> awaiting PaymentProcessed`,
+        badges: {
+          orderService: 'TX: COMPLETE',
+          kafkaOrders: 'Both topics at offset: 1',
+          angular: 'Badge: PAYMENT_PENDING'
+        }
+      },
+      {
+        id: 7,
+        shortLabel: '7. Redis PAID',
+        title: '7. order-view-service Updates Redis Materialized View to PAID',
+        guarantee: 'Idempotent & Out-of-Order Safe',
+        description:
+          'order-view-service consumes PaymentProcessed from payments.processed, transitions order:{id} in Redis from PAYMENT_PENDING to PAID, and manually acknowledges the offset.',
+        activeNodes: ['node-view-paid', 'node-view-pending'],
+        completedNodes: [
+          'node-order-service',
+          'node-outbox-poller',
+          'node-kafka-orders',
+          'node-payment-service',
+          'node-view-pending',
+          'node-view-paid'
+        ],
+        activePaths: ['path-view-merge'],
+        completedPaths: [
+          'path-http-post',
+          'path-tx-outbox',
+          'path-publish-created',
+          'path-fork-payment',
+          'path-fork-view-pending',
+          'path-payment-to-view'
+        ],
+        packets: [
+          { pathId: 'path-view-merge', label: 'Merge -> PAID', color: '#10b981' }
+        ],
+        payload: JSON.stringify(
+          {
+            redisKey: `order:${ORDER_ID}`,
+            value: {
+              id: ORDER_ID,
+              customerId: 'customer-42',
+              amount: 49.99,
+              status: 'PAID',
+              updatedAt: '2026-11-10T07:40:01Z'
+            }
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'OUTBOX PUBLISHED', tone: 'PAID' },
+        pgText: 'orders: CREATED | outbox: published=true',
+        kafkaText: 'orders.created: offset 1 | payments.processed: offset 1',
+        redisPill: { text: 'PAID', tone: 'PAID' },
+        redisText: `order:${ORDER_ID.slice(0, 8)}... -> status: PAID ($49.99)`,
+        badges: {
+          orderService: 'TX: COMPLETE',
+          kafkaOrders: 'Both topics committed',
+          angular: 'Transitioning -> PAID'
+        }
+      },
+      {
+        id: 8,
+        shortLabel: '8. Angular Live View',
+        title: '8. Angular Dashboard Polls Redis View (:8083/orders)',
+        guarantee: 'Disposable O(1) Read Cache',
+        description:
+          'The Angular dashboard (:4200) polls GET http://localhost:8083/orders and renders the live status transition CREATED -> PAYMENT_PENDING -> PAID directly from Redis.',
+        activeNodes: ['node-angular', 'node-view-paid'],
+        completedNodes: [
+          'node-order-service',
+          'node-outbox-poller',
+          'node-kafka-orders',
+          'node-payment-service',
+          'node-view-pending',
+          'node-view-paid',
+          'node-angular'
+        ],
+        activePaths: ['path-view-to-angular'],
+        completedPaths: [
+          'path-http-post',
+          'path-tx-outbox',
+          'path-publish-created',
+          'path-fork-payment',
+          'path-fork-view-pending',
+          'path-payment-to-view',
+          'path-view-merge',
+          'path-view-to-angular'
+        ],
+        packets: [
+          { pathId: 'path-view-to-angular', label: '200 OK [PAID]', color: '#38bdf8' }
+        ],
+        payload: JSON.stringify(
+          [
+            {
+              id: ORDER_ID,
+              customerId: 'customer-42',
+              amount: 49.99,
+              status: 'PAID',
+              updatedAt: '2026-11-10T07:40:01Z'
+            }
+          ],
+          null,
+          2
+        ),
+        pgPill: { text: 'OUTBOX PUBLISHED', tone: 'PAID' },
+        pgText: 'orders: CREATED | outbox: published=true',
+        kafkaText: 'Truthstream intact in Kafka (offsets retained 7 days)',
+        redisPill: { text: 'PAID (SERVING UI)', tone: 'PAID' },
+        redisText: `GET /orders -> 1 order (status=PAID)`,
+        badges: {
+          orderService: 'TX: COMPLETE',
+          kafkaOrders: 'Source of Truth Ready',
+          angular: 'LIVE: CREATED -> PAYMENT_PENDING -> PAID'
+        }
+      },
+      {
+        id: 9,
+        isResilience: true,
+        shortLabel: '💥 9. Redis Wipe & Replay',
+        title: '9. Resilience Payoff: FLUSHALL Redis & Replay Kafka from Offset 0',
+        guarantee: 'Self-Healing Materialized View',
+        description:
+          'POST /admin/rebuild-cache flushes Redis completely and calls seekToBeginning() on both Kafka topics. order-view-service replays orders.created and payments.processed from offset 0, reconstructing the exact PAID state in Redis!',
+        activeNodes: ['node-kafka-orders', 'node-view-pending', 'node-view-paid', 'node-angular'],
+        completedNodes: [
+          'node-order-service',
+          'node-outbox-poller',
+          'node-kafka-orders',
+          'node-payment-service',
+          'node-view-pending',
+          'node-view-paid',
+          'node-angular'
+        ],
+        activePaths: ['path-fork-view-pending', 'path-payment-to-view', 'path-view-merge', 'path-view-to-angular'],
+        completedPaths: ['path-http-post', 'path-tx-outbox', 'path-publish-created'],
+        packets: [
+          { pathId: 'path-fork-view-pending', label: 'Replay offset=0', color: '#f43f5e' },
+          { pathId: 'path-payment-to-view', label: 'Replay PAID', color: '#10b981' }
+        ],
+        payload: JSON.stringify(
+          {
+            endpoint: 'POST http://localhost:8083/admin/rebuild-cache',
+            response: {
+              keysFlushed: 1,
+              replayedTopics: ['orders.created', 'payments.processed'],
+              restoredState: 'PAID'
+            }
+          },
+          null,
+          2
+        ),
+        pgPill: { text: 'UNTOUCHED', tone: 'PAID' },
+        pgText: 'Postgres not queried during cache rebuild',
+        kafkaText: 'Replayed orders.created (0->1) & payments.processed (0->1)',
+        redisPill: { text: 'REBUILT FROM KAFKA', tone: 'PAID' },
+        redisText: `FLUSHALL -> Replayed from Kafka -> status: PAID restored!`,
+        badges: {
+          orderService: 'TX: UNTOUCHED',
+          kafkaOrders: 'Replaying from offset: 0',
+          angular: 'Self-Healed: Order PAID restored!'
+        }
+      }
+    ];
+
+    let currentStepIndex = 0;
+    let isPlaying = false;
+    let playTimer = null;
+    let activeRafIds = [];
+
+    const stepTrackEl = document.getElementById('stepTrack');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnReset = document.getElementById('btnReset');
+    const btnReplayDemo = document.getElementById('btnReplayDemo');
+    const speedSelect = document.getElementById('speedSelect');
+
+    function buildStepPills() {
+      stepTrackEl.innerHTML = '';
+      STEPS.forEach((step, idx) => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'step-pill' + (step.isResilience ? ' resilience-pill' : '');
+        pill.textContent = step.shortLabel;
+        pill.addEventListener('click', () => {
+          pausePlayback();
+          goToStep(idx);
+        });
+        stepTrackEl.appendChild(pill);
+      });
+    }
+
+    function cancelPacketAnimations() {
+      activeRafIds.forEach((id) => cancelAnimationFrame(id));
+      activeRafIds = [];
+      document.getElementById('packet-a').style.display = 'none';
+      document.getElementById('packet-b').style.display = 'none';
+    }
+
+    function animatePacketAlongPath(packetGroupId, labelId, pathId, labelText, color) {
+      const pathEl = document.getElementById(pathId);
+      const packetEl = document.getElementById(packetGroupId);
+      const labelEl = document.getElementById(labelId);
+      if (!pathEl || !packetEl) return;
+
+      const circleEl = packetEl.querySelector('circle');
+      const rectEl = packetEl.querySelector('rect');
+      if (circleEl) circleEl.setAttribute('fill', color);
+      if (rectEl) rectEl.setAttribute('stroke', color);
+      if (labelEl) labelEl.textContent = labelText;
+
+      packetEl.style.display = 'block';
+      const totalLength = pathEl.getTotalLength();
+      const speedMultiplier = parseFloat(speedSelect.value) || 1;
+      const durationMs = 1550 / speedMultiplier;
+      let startTime = null;
+
+      function tick(now) {
+        if (!startTime) startTime = now;
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / durationMs, 1);
+        const eased = 0.5 - Math.cos(progress * Math.PI) / 2;
+        const point = pathEl.getPointAtLength(eased * totalLength);
+        packetEl.setAttribute('transform', `translate(${point.x}, ${point.y})`);
+
+        if (progress < 1) {
+          const rafId = requestAnimationFrame(tick);
+          activeRafIds.push(rafId);
+        } else if (isPlaying) {
+          // Pulse at destination briefly
+        }
+      }
+
+      const rafId = requestAnimationFrame(tick);
+      activeRafIds.push(rafId);
+    }
+
+    function goToStep(index, flashFlush = false) {
+      currentStepIndex = Math.max(0, Math.min(STEPS.length - 1, index));
+      const step = STEPS[currentStepIndex];
+
+      cancelPacketAnimations();
+
+      // Update Step Pills
+      const pills = stepTrackEl.querySelectorAll('.step-pill');
+      pills.forEach((pill, idx) => {
+        pill.classList.toggle('active', idx === currentStepIndex);
+        pill.classList.toggle('completed', idx < currentStepIndex);
+      });
+
+      // Update Nodes
+      document.querySelectorAll('.arch-node').forEach((nodeEl) => {
+        const id = nodeEl.id;
+        nodeEl.classList.toggle('active', step.activeNodes.includes(id));
+        nodeEl.classList.toggle('completed', step.completedNodes.includes(id));
+        nodeEl.classList.remove('flushed');
+      });
+
+      if (flashFlush) {
+        const vPending = document.getElementById('node-view-pending');
+        const vPaid = document.getElementById('node-view-paid');
+        vPending.classList.add('flushed');
+        vPaid.classList.add('flushed');
+        setTimeout(() => {
+          vPending.classList.remove('flushed');
+          vPaid.classList.remove('flushed');
+        }, 650);
+      }
+
+      // Update Paths
+      document.querySelectorAll('.connector-path').forEach((pathEl) => {
+        const id = pathEl.id;
+        const isActive = step.activePaths.includes(id);
+        const isCompleted = step.completedPaths.includes(id);
+        pathEl.classList.toggle('active', isActive && !step.isResilience);
+        pathEl.classList.toggle('replay-active', isActive && !!step.isResilience);
+        pathEl.classList.toggle('completed', isCompleted);
+        pathEl.setAttribute(
+          'marker-end',
+          isActive ? 'url(#arrow-active)' : 'url(#arrow-muted)'
+        );
+      });
+
+      // Launch moving payload packet(s)
+      if (step.packets && step.packets.length > 0) {
+        const first = step.packets[0];
+        animatePacketAlongPath(
+          'packet-a',
+          'packet-a-label',
+          first.pathId,
+          first.label,
+          first.color
+        );
+        if (step.packets.length > 1) {
+          const second = step.packets[1];
+          animatePacketAlongPath(
+            'packet-b',
+            'packet-b-label',
+            second.pathId,
+            second.label,
+            second.color
+          );
+        }
+      }
+
+      // Update Inspector Text
+      document.getElementById('stepCounterTag').textContent = step.isResilience
+        ? 'Resilience Replay Mode'
+        : `Step ${step.id} of 8`;
+      document.getElementById('stepGuaranteeTag').textContent = step.guarantee;
+      document.getElementById('stepTitle').textContent = step.title;
+      document.getElementById('stepDescription').textContent = step.description;
+      document.getElementById('payloadViewer').textContent = step.payload;
+
+      const pgPill = document.getElementById('pgStatusPill');
+      pgPill.textContent = step.pgPill.text;
+      pgPill.setAttribute('data-tone', step.pgPill.tone || '');
+      document.getElementById('pgStateText').textContent = step.pgText;
+      document.getElementById('kafkaStateText').textContent = step.kafkaText;
+
+      const redisPill = document.getElementById('redisStatusPill');
+      redisPill.textContent = step.redisPill.text;
+      redisPill.setAttribute('data-tone', step.redisPill.tone || '');
+      document.getElementById('redisStateText').textContent = step.redisText;
+
+      // Update SVG node live badges
+      if (step.badges) {
+        document.getElementById('badge-order-service').textContent = step.badges.orderService;
+        document.getElementById('badge-kafka-orders').textContent = step.badges.kafkaOrders;
+        document.getElementById('badge-angular').textContent = step.badges.angular;
+      }
+
+      btnPrev.disabled = currentStepIndex === 0;
+      btnNext.disabled = currentStepIndex === STEPS.length - 1;
+    }
+
+    function scheduleNextAutoStep() {
+      clearTimeout(playTimer);
+      if (!isPlaying) return;
+      const speedMultiplier = parseFloat(speedSelect.value) || 1;
+      const intervalMs = 2300 / speedMultiplier;
+
+      playTimer = setTimeout(() => {
+        if (!isPlaying) return;
+        if (currentStepIndex < 7) {
+          goToStep(currentStepIndex + 1);
+          scheduleNextAutoStep();
+        } else {
+          pausePlayback();
+        }
+      }, intervalMs);
+    }
+
+    function startPlayback() {
+      if (currentStepIndex >= 7) {
+        currentStepIndex = 0;
+      }
+      isPlaying = true;
+      btnPlayPause.textContent = '⏸ Pause';
+      goToStep(currentStepIndex);
+      scheduleNextAutoStep();
+    }
+
+    function pausePlayback() {
+      isPlaying = false;
+      clearTimeout(playTimer);
+      btnPlayPause.textContent = '▶ Play Flow';
+    }
+
+    btnPlayPause.addEventListener('click', () => {
+      if (isPlaying) {
+        pausePlayback();
+      } else {
+        startPlayback();
+      }
+    });
+
+    btnPrev.addEventListener('click', () => {
+      pausePlayback();
+      goToStep(currentStepIndex - 1);
+    });
+
+    btnNext.addEventListener('click', () => {
+      pausePlayback();
+      goToStep(currentStepIndex + 1);
+    });
+
+    btnReset.addEventListener('click', () => {
+      pausePlayback();
+      goToStep(0);
+    });
+
+    btnReplayDemo.addEventListener('click', () => {
+      pausePlayback();
+      goToStep(8, true);
+    });
+
+    speedSelect.addEventListener('change', () => {
+      if (isPlaying) {
+        scheduleNextAutoStep();
+      }
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.target.tagName === 'SELECT' || event.target.tagName === 'INPUT') return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        btnPlayPause.click();
+      } else if (event.code === 'ArrowRight') {
+        event.preventDefault();
+        if (currentStepIndex < STEPS.length - 1) {
+          pausePlayback();
+          goToStep(currentStepIndex + 1);
+        }
+      } else if (event.code === 'ArrowLeft') {
+        event.preventDefault();
+        if (currentStepIndex > 0) {
+          pausePlayback();
+          goToStep(currentStepIndex - 1);
+        }
+      }
+    });
+
+    buildStepPills();
+    goToStep(0);
+  </script>
+</body>
+</html>

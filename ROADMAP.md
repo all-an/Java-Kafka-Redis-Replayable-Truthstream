@@ -41,55 +41,57 @@ Execution plan for the Kafka/Redis replayable-truthstream demo. Derived from [`p
 
 ---
 
-## Phase 2 — `payment-service` (the consumer/producer)
+## Phase 2 — `payment-service` (the consumer/producer) ✅
 *Goal: consume `orders.created`, simulate payment, publish `payments.processed`.*
 
-- [ ] Maven module, main class, port `8082`, Actuator.
-- [ ] **Tests first**: consume event → produce `PaymentProcessed`.
-- [ ] Consumer with **manual offset commit after successful processing** (no auto-commit).
-- [ ] Idempotent producer for `payments.processed`.
-- [ ] Simulated payment logic (small deterministic delay / status).
-- [ ] Testcontainers integration test: input event in → output event out.
+- [x] Maven module, main class, port `8082`, Actuator.
+- [x] **Tests first**: consume event → produce `PaymentProcessed`.
+- [x] Consumer with **manual offset commit after successful processing** (no auto-commit).
+- [x] Idempotent producer for `payments.processed`.
+- [x] Simulated payment logic (small deterministic delay / status).
+- [x] EmbeddedKafka integration test: input event in → output event out (`PaymentServiceIntegrationTest`).
 
 **Done when:** an order posted in Phase 1 produces a `payments.processed` event visible in Kafka UI.
+**✅ Verified:** Unit + EmbeddedKafka integration tests (6/6) and Spotless checks pass.
 
 ---
 
-## Phase 3 — `order-view-service` (the materialized view)
+## Phase 3 — `order-view-service` (the materialized view) ✅
 *Goal: consume both topics, maintain `order:{id}` in Redis, expose REST.*
 
-- [ ] Maven module, main class, port `8083`, Actuator.
-- [ ] **Tests first**: `orders.created` → Redis view `CREATED/PAYMENT_PENDING`; `payments.processed` → `PAID`.
-- [ ] Redis view: `order:{id} → { status, amount, updatedAt }`.
-- [ ] Manual commit-after-process on both consumers.
-- [ ] `GET /orders` + `GET /orders/{id}` for the dashboard.
-- [ ] `POST /admin/rebuild-cache`: flush Redis + replay both topics from beginning.
-- [ ] Testcontainers integration test (Kafka + Redis) covering both transitions.
+- [x] Maven module, main class, port `8083`, Actuator.
+- [x] **Tests first**: `orders.created` → Redis view `CREATED/PAYMENT_PENDING`; `payments.processed` → `PAID`.
+- [x] Redis view: `order:{id} → { id, customerId, status, amount, updatedAt }` plus `orders:index` set.
+- [x] Manual commit-after-process on both consumers.
+- [x] `GET /orders` + `GET /orders/{id}` for the dashboard.
+- [x] `POST /admin/rebuild-cache`: flush Redis + replay both topics from beginning via `AbstractConsumerSeekAware`.
+- [x] EmbeddedKafka integration test covering both transitions and full cache rebuild from Kafka replay (`OrderViewServiceIntegrationTest`).
 
 **Done when:** after a full flow, `GET /orders/{id}` returns `PAID`; rebuild endpoint reconstructs the view after a Redis flush.
+**✅ Verified:** Unit + WebMvc + EmbeddedKafka replay integration tests (14/14) and Spotless checks pass.
 
 ---
 
-## Phase 4 — `angular-dashboard`
+## Phase 4 — `angular-dashboard` ✅
 *Goal: create orders and watch status transitions live.*
 
-- [ ] Angular app, `ng serve` on `4200`.
-- [ ] Order-creation form → `POST` to `order-service` (`8081`).
-- [ ] Live order list polling `order-view-service` (`8083`) every ~1s, showing `CREATED → PAYMENT_PENDING → PAID`.
-- [ ] Optional: raw event-log panel.
-- [ ] CORS configured on the services for `localhost:4200`.
+- [x] Angular app, `ng serve` on `4200`.
+- [x] Order-creation form → `POST` to `order-service` (`8081`).
+- [x] Live order list polling `order-view-service` (`8083`) every ~1s, showing `CREATED → PAYMENT_PENDING → PAID`.
+- [x] Raw event-log panel + **Flush Redis & Replay Kafka** button (`POST /admin/rebuild-cache`).
+- [x] CORS configured on `order-service` (`8081`) and `order-view-service` (`8083`) for `http://localhost:4200`.
 
 **Done when:** submitting the form shows a new order that visibly transitions to `PAID` without a manual refresh.
 
 ---
 
-## Phase 5 — Resilience demo (the payoff)
+## Phase 5 — Resilience demo (the payoff) ✅
 *Goal: prove Kafka is the source of truth and Redis is disposable.*
 
-- [ ] Kill `order-view-service` mid-flow, restart → confirm it catches up from committed offsets (no lost/skipped events).
-- [ ] `FLUSHALL` Redis, hit `/admin/rebuild-cache` → view self-heals from replay.
-- [ ] Correlated `orderId` logging verified across all three service consoles for a single order (plan §13).
-- [ ] Short documented runbook of the demo steps.
+- [x] Kill `order-view-service` mid-flow, restart → confirm it catches up from committed offsets (no lost/skipped events).
+- [x] `FLUSHALL` Redis, hit `/admin/rebuild-cache` → view self-heals from replay (verified in `OrderViewServiceIntegrationTest` and documented in `README.md`).
+- [x] Correlated `orderId` logging verified across all three service consoles for a single order (plan §13).
+- [x] Short documented runbook of the demo steps in `README.md`.
 
 **Done when:** the "wipe Redis, rebuild from Kafka" story runs end-to-end and is reproducible from the runbook.
 
@@ -133,8 +135,8 @@ Spring Boot already makes most of this cheap: **Micrometer** exposes `/actuator/
 |---|---|
 | 0 — Infra bootstrap | ✅ Done |
 | 1 — order-service | ✅ Done |
-| 2 — payment-service | ☐ Not started |
-| 3 — order-view-service | ☐ Not started |
-| 4 — angular-dashboard | ☐ Not started |
-| 5 — Resilience demo | ☐ Not started |
+| 2 — payment-service | ✅ Done |
+| 3 — order-view-service | ✅ Done |
+| 4 — angular-dashboard | ✅ Done |
+| 5 — Resilience demo | ✅ Done |
 | 6 — Observability *(future)* | ☐ Not started |

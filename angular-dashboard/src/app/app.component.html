@@ -1,0 +1,152 @@
+<div class="dashboard-shell">
+  <header class="topbar">
+    <div>
+      <span class="eyebrow">Durable Event Sourcing &bull; Transactional Outbox &bull; Replayable Read Model</span>
+      <h1>Replayable Truthstream Dashboard</h1>
+    </div>
+    <div class="topbar-actions">
+      <button
+        type="button"
+        class="btn btn-rebuild"
+        (click)="triggerCacheRebuild()"
+        [disabled]="isRebuilding"
+      >
+        {{ isRebuilding ? 'Replaying Kafka Topics...' : 'Flush Redis & Replay Kafka' }}
+      </button>
+    </div>
+  </header>
+
+  @if (errorBanner) {
+    <div class="error-banner" role="alert">
+      {{ errorBanner }}
+    </div>
+  }
+
+  <section class="metrics-row">
+    <div class="metric-card">
+      <span class="metric-label">Cached Orders (Redis)</span>
+      <strong class="metric-value">{{ orders.length }}</strong>
+    </div>
+    <div class="metric-card">
+      <span class="metric-label">Payment Pending</span>
+      <strong class="metric-value pending-text">{{ countByStatus('PAYMENT_PENDING') }}</strong>
+    </div>
+    <div class="metric-card">
+      <span class="metric-label">Paid</span>
+      <strong class="metric-value paid-text">{{ countByStatus('PAID') }}</strong>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <section class="panel create-order-panel">
+      <h2>1. Create Order (Postgres + Outbox &rarr; Kafka)</h2>
+      <p class="panel-subtitle">
+        Sends <code>POST http://localhost:8081/orders</code>. Persists order + outbox row in a single transaction.
+      </p>
+      <form (ngSubmit)="submitOrder()" class="order-form">
+        <label class="form-field">
+          <span>Customer ID</span>
+          <input
+            type="text"
+            name="customerId"
+            [(ngModel)]="customerId"
+            placeholder="e.g. customer-42"
+            required
+          />
+        </label>
+
+        <label class="form-field">
+          <span>Amount (USD)</span>
+          <input
+            type="number"
+            name="amount"
+            [(ngModel)]="amount"
+            min="0.01"
+            step="0.01"
+            required
+          />
+        </label>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="isSubmitting || !customerId.trim() || !amount || amount <= 0"
+        >
+          {{ isSubmitting ? 'Submitting...' : 'Create Order' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="panel orders-panel">
+      <div class="panel-header">
+        <div>
+          <h2>2. Redis Materialized View (<code>GET :8083/orders</code>)</h2>
+          <p class="panel-subtitle">
+            Polled every 1s. Transitions: <code>CREATED &rarr; PAYMENT_PENDING &rarr; PAID</code>
+          </p>
+        </div>
+        <span class="poll-indicator" [class.active]="pollingActive">
+          {{ pollingActive ? 'Live Polling (1s)' : 'Paused' }}
+        </span>
+      </div>
+
+      @if (orders.length === 0) {
+        <div class="empty-state">
+          No orders currently in Redis. Create an order or click <strong>Flush Redis &amp; Replay Kafka</strong> to rebuild from the event log.
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Updated At</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of orders; track order.id) {
+                <tr>
+                  <td class="mono">{{ order.id }}</td>
+                  <td>{{ order.customerId }}</td>
+                  <td>${{ order.amount | number: '1.2-2' }}</td>
+                  <td>
+                    <span class="status-badge" [attr.data-status]="order.status">
+                      {{ order.status }}
+                    </span>
+                  </td>
+                  <td class="mono">{{ order.updatedAt }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="panel log-panel">
+      <h2>3. Live Event &amp; Replay Stream</h2>
+      <p class="panel-subtitle">
+        Real-time transitions observed across <code>orders.created</code>, <code>payments.processed</code>, and cache rebuilds.
+      </p>
+      <div class="event-log-list">
+        @if (eventLog.length === 0) {
+          <div class="empty-state">Waiting for events...</div>
+        } @else {
+          @for (entry of eventLog; track $index) {
+            <div class="log-item">
+              <span class="log-time mono">{{ entry.timestamp }}</span>
+              <span class="status-badge" [attr.data-status]="entry.badge">{{ entry.badge }}</span>
+              @if (entry.orderId) {
+                <span class="log-order-id mono">{{ entry.orderId.slice(0, 8) }}</span>
+              }
+              <span class="log-message">{{ entry.message }}</span>
+            </div>
+          }
+        }
+      </div>
+    </section>
+  </main>
+</div>
